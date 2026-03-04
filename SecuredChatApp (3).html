@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <title>Secured Chat</title>
+  <style>
+    :root {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #e2e8f0;
+      --surface: rgba(15,23,42,0.95);
+      --surface2: rgba(8,15,35,0.97);
+      --accent: #6366f1;
+      --cyan: #22d3ee;
+      --muted: #94a3b8;
+      --border: rgba(148,163,184,0.15);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; background: #020617; }
+    #root { height: 100%; display: flex; flex-direction: column; background: linear-gradient(160deg, #030712 0%, #050a1c 60%, #0f172a 100%); }
+    ::-webkit-scrollbar { width: 3px; } ::-webkit-scrollbar-thumb { background: rgba(99,102,241,.3); border-radius: 2px; }
+
+    /* AUTH */
+    .auth-screen { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:1.5rem; overflow-y:auto; background:linear-gradient(135deg,rgba(15,23,42,.95),rgba(5,8,20,.98)); }
+    .auth-card { width:100%; max-width:420px; background:rgba(15,23,42,.97); border-radius:1.6rem; border:1px solid var(--border); box-shadow:0 40px 80px rgba(2,6,23,.9); overflow:hidden; }
+    .auth-hero { padding:2rem 2rem 1.5rem; background:linear-gradient(160deg,rgba(99,102,241,.2),rgba(15,23,42,.8)); border-bottom:1px solid var(--border); }
+    .auth-badge { display:inline-block; padding:.3rem .8rem; border-radius:999px; background:rgba(37,99,235,.25); color:#bfdbfe; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; margin-bottom:.75rem; }
+    .auth-hero h1 { font-size:1.8rem; font-weight:800; margin-bottom:.4rem; }
+    .auth-hero p { color:#cbd5f5; font-size:.9rem; line-height:1.5; }
+    .auth-body { padding:1.5rem 2rem 2rem; display:flex; flex-direction:column; gap:.9rem; }
+    .auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+    .auth-tabs button { padding:.75rem; border-radius:.8rem; border:1px solid rgba(255,255,255,.15); background:transparent; color:#e2e8f0; font-weight:600; font-size:.9rem; cursor:pointer; transition:all .25s; }
+    .auth-tabs button.active { background:linear-gradient(135deg,#4f46e5,#7c3aed); border-color:transparent; box-shadow:0 8px 20px rgba(76,29,149,.4); }
+    .field { display:flex; flex-direction:column; gap:.3rem; }
+    .field label { font-size:.8rem; color:#94a3b8; font-weight:500; }
+    .field input { padding:.85rem 1rem; border-radius:.9rem; border:1px solid rgba(148,163,184,.3); background:rgba(2,6,23,.7); color:#fff; font-size:1rem; font-family:inherit; -webkit-appearance:none; }
+    .field input:focus { outline:none; border-color:#38bdf8; box-shadow:0 0 0 3px rgba(56,189,248,.15); }
+    .auth-btn { padding:.95rem; border:none; border-radius:.9rem; background:linear-gradient(135deg,#22d3ee,#0ea5e9); color:#fff; font-weight:700; font-size:1rem; cursor:pointer; box-shadow:0 10px 25px rgba(14,165,233,.3); transition:opacity .2s; margin-top:.2rem; }
+    .auth-btn:active { opacity:.85; }
+    .auth-status { font-size:.85rem; min-height:1.2rem; color:#a5b4fc; text-align:center; }
+    .auth-status.err { color:#f87171; }
+
+    /* APP SHELL */
+    .app { flex:1; display:flex; overflow:hidden; }
+    .sidebar { width:320px; flex-shrink:0; display:flex; flex-direction:column; background:var(--surface); border-right:1px solid var(--border); overflow:hidden; }
+    .main-area { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+
+    /* MOBILE */
+    @media(max-width:700px) {
+      .app { flex-direction:column; }
+      .sidebar { width:100%; border-right:none; flex:1; display:none; }
+      .sidebar.show { display:flex; }
+      .main-area { display:none; flex:1; }
+      .main-area.show { display:flex; }
+      .bottom-nav { display:flex !important; }
+    }
+    .bottom-nav { display:none; background:var(--surface2); border-top:1px solid var(--border); padding-bottom:var(--safe-bottom); }
+    .bottom-nav button { flex:1; padding:.8rem .5rem .6rem; border:none; background:transparent; color:var(--muted); font-size:.65rem; font-weight:600; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:.2rem; transition:color .2s; position:relative; }
+    .bottom-nav button .ni { font-size:1.3rem; }
+    .bottom-nav button.active { color:var(--cyan); }
+    .nb-badge { position:absolute; top:.3rem; right:calc(50% - 1.3rem); background:#22c55e; color:#fff; border-radius:999px; font-size:.55rem; padding:.05rem .35rem; font-weight:700; }
+
+    /* SIDEBAR CONTENT */
+    .s-header { padding:1rem 1.2rem .8rem; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); flex-shrink:0; }
+    .u-info { display:flex; align-items:center; gap:.6rem; }
+    .u-av { width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg,#4f46e5,#3b82f6); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.95rem; }
+    .u-name { font-weight:700; font-size:.95rem; }
+    .u-sub { font-size:.7rem; color:var(--muted); }
+    .logout-btn { padding:.3rem .7rem; border-radius:.6rem; border:none; background:rgba(239,68,68,.12); color:#fca5a5; font-size:.75rem; cursor:pointer; }
+    .add-row { padding:.8rem 1.2rem; border-bottom:1px solid var(--border); flex-shrink:0; }
+    .add-row .rf { display:flex; gap:.5rem; }
+    .add-row input { flex:1; padding:.65rem .9rem; border-radius:.75rem; border:1px solid rgba(148,163,184,.3); background:rgba(2,6,23,.65); color:#e2e8f0; font-size:.9rem; font-family:inherit; -webkit-appearance:none; }
+    .add-row input:focus { outline:none; border-color:#38bdf8; }
+    .add-row button { padding:.65rem .9rem; border-radius:.75rem; border:none; background:linear-gradient(135deg,#22d3ee,#0ea5e9); color:#fff; font-weight:600; font-size:.85rem; cursor:pointer; white-space:nowrap; }
+    .req-sec { margin:.6rem 1rem; border-radius:.9rem; background:rgba(99,102,241,.08); border:1px solid rgba(99,102,241,.2); padding:.7rem .9rem; flex-shrink:0; }
+    .req-title { font-size:.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin-bottom:.5rem; }
+    .req-row { display:flex; align-items:center; justify-content:space-between; padding:.3rem 0; }
+    .req-row span { font-size:.9rem; }
+    .req-row button { padding:.35rem .8rem; border-radius:.6rem; border:none; background:rgba(59,130,246,.2); color:#bfdbfe; font-size:.8rem; cursor:pointer; }
+    .flist { flex:1; overflow-y:auto; padding:.5rem .8rem; }
+    .s-search { width:100%; padding:.65rem .9rem; border-radius:.75rem; border:1px solid rgba(148,163,184,.25); background:rgba(2,6,23,.6); color:#e2e8f0; font-size:.9rem; margin-bottom:.6rem; font-family:inherit; -webkit-appearance:none; }
+    .s-search:focus { outline:none; border-color:#38bdf8; }
+    .fi { display:flex; align-items:center; gap:.75rem; padding:.75rem .8rem; border-radius:1rem; border:1px solid transparent; background:rgba(15,23,42,.6); cursor:pointer; margin-bottom:.4rem; transition:all .2s; }
+    .fi:active { background:rgba(99,102,241,.2); }
+    .fi.active { border-color:rgba(99,102,241,.5); background:rgba(99,102,241,.15); }
+    .f-av { width:42px; height:42px; border-radius:13px; background:linear-gradient(135deg,#4f46e5,#3b82f6); display:flex; align-items:center; justify-content:center; font-weight:700; flex-shrink:0; }
+    .f-meta { flex:1; min-width:0; }
+    .f-meta strong { display:block; font-size:.95rem; }
+    .f-meta span { font-size:.8rem; color:var(--muted); display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .f-right { text-align:right; font-size:.75rem; color:var(--muted); flex-shrink:0; }
+    .ubadge { display:inline-block; background:rgba(34,197,94,.2); color:#86efac; border-radius:999px; padding:.1rem .45rem; font-size:.7rem; margin-top:.2rem; }
+    .empty-f { text-align:center; color:var(--muted); padding:2rem 1rem; font-size:.9rem; line-height:1.6; }
+
+    /* CHAT */
+    .no-chat { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--muted); gap:.75rem; }
+    .no-chat .ic { font-size:3.5rem; opacity:.35; }
+    .chat-wrap { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+    .chat-top { padding:.85rem 1.2rem; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:.75rem; flex-shrink:0; background:var(--surface); }
+    .back-btn { display:none; border:none; background:transparent; color:var(--cyan); font-size:1.4rem; cursor:pointer; padding:.2rem .3rem; line-height:1; }
+    @media(max-width:700px) { .back-btn { display:block; } }
+    .cp { flex:1; }
+    .cp strong { display:block; font-size:1rem; }
+    .cp-enc { font-size:.78rem; }
+    .cp-enc.ok { color:#4ade80; } .cp-enc.wait { color:#fbbf24; }
+    .msgs { flex:1; overflow-y:auto; padding:1rem; display:flex; flex-direction:column; gap:.65rem; }
+    .bub { max-width:78%; padding:.75rem .9rem; border-radius:1rem; font-size:.92rem; line-height:1.45; word-break:break-word; box-shadow:0 4px 15px rgba(2,6,23,.3); }
+    .bub.s { align-self:flex-end; background:rgba(34,197,94,.18); border-bottom-right-radius:.3rem; }
+    .bub.r { align-self:flex-start; background:rgba(99,102,241,.18); border-bottom-left-radius:.3rem; }
+    .bt { display:block; font-size:.7rem; color:var(--muted); margin-top:.3rem; }
+    .be { display:block; font-size:.68rem; color:rgba(74,222,128,.6); margin-top:.1rem; }
+    .no-msgs { text-align:center; color:var(--muted); font-size:.85rem; margin:auto; padding:2rem; }
+    .composer { padding:.75rem 1rem; padding-bottom:calc(.75rem + var(--safe-bottom)); border-top:1px solid var(--border); background:var(--surface2); display:flex; align-items:flex-end; gap:.6rem; flex-shrink:0; }
+    .composer textarea { flex:1; min-height:44px; max-height:110px; border-radius:.85rem; border:1px solid rgba(148,163,184,.3); background:rgba(2,6,23,.7); color:#f8fafc; font-family:inherit; padding:.7rem .9rem; resize:none; font-size:.95rem; line-height:1.4; -webkit-appearance:none; }
+    .composer textarea:focus { outline:none; border-color:#38bdf8; }
+    .composer textarea:disabled { opacity:.4; }
+    .send-btn { width:44px; height:44px; border-radius:50%; border:none; background:linear-gradient(135deg,#22d3ee,#0ea5e9); color:#fff; font-size:1.15rem; cursor:pointer; flex-shrink:0; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(14,165,233,.3); transition:transform .15s, opacity .15s; }
+    .send-btn:active { transform:scale(.9); }
+    .send-btn:disabled { opacity:.35; cursor:default; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// ═══ CRYPTO (ECDH P-256 + AES-256-GCM) ═══
+const W = window.crypto.subtle;
+const genKP  = () => W.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
+const expPub = async k => btoa(String.fromCharCode(...new Uint8Array(await W.exportKey('raw',k))));
+const impPub = b => W.importKey('raw',Uint8Array.from(atob(b),c=>c.charCodeAt(0)),{name:'ECDH',namedCurve:'P-256'},true,[]);
+const derKey = (pr,pu) => W.deriveKey({name:'ECDH',public:pu},pr,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+async function enc(k,t){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await W.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(t));return{iv:b64(iv),ct:b64(new Uint8Array(ct))};}
+async function dec(k,iv,ct){return new TextDecoder().decode(await W.decrypt({name:'AES-GCM',iv:ub(iv)},k,ub(ct)));}
+const b64=u=>btoa(String.fromCharCode(...u));
+const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+
+// ═══ STORAGE ═══
+const NS='sca3_';
+const db={g:(k,d=null)=>{try{const v=localStorage.getItem(NS+k);return v?JSON.parse(v):d;}catch{return d;}},s:(k,v)=>{try{localStorage.setItem(NS+k,JSON.stringify(v));}catch{}}};
+const getU=()=>db.g('u',{});const setU=u=>db.s('u',u);
+const getM=id=>db.g('m_'+id,[]);const setM=(id,m)=>db.s('m_'+id,m);
+const uid=()=>crypto.randomUUID?.()??Math.random().toString(36).slice(2);
+const pw=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h)^s.charCodeAt(i);return(h>>>0).toString(36);};
+
+// ═══ BROADCAST ═══
+let bc;try{bc=new BroadcastChannel('sca3');}catch{bc={postMessage(){},onmessage:null};}
+const emit=d=>{try{bc.postMessage(d);}catch{}};
+
+// ═══ STATE ═══
+let me=null,peer=null,mview='list';
+let kp={},sk={},dhs={},ur={},pdh={};
+
+// ═══ RENDER ═══
+const ROOT=document.getElementById('root');
+function render(){ROOT.innerHTML='';if(!me){renderAuth();}else{renderApp();}}
+
+// ─── AUTH ───
+let atab='login';
+function renderAuth(){
+  ROOT.innerHTML=`<div class="auth-screen"><div class="auth-card">
+    <div class="auth-hero"><div class="auth-badge">E2E ENCRYPTED</div><h1>Secured Chat</h1><p>ECDH P-256 · AES-256-GCM · Keys never leave your device</p></div>
+    <div class="auth-body">
+      <div class="auth-tabs">
+        <button id="tl" class="${atab==='login'?'active':''}" onclick="setTab('login')">Login</button>
+        <button id="tr" class="${atab==='reg'?'active':''}" onclick="setTab('reg')">Register</button>
+      </div>
+      <div class="field"><label>Username</label><input id="au" type="text" autocomplete="username" placeholder="your username"/></div>
+      <div class="field"><label>Password</label><input id="ap" type="password" autocomplete="current-password" placeholder="••••••••"/></div>
+      <button class="auth-btn" id="ab">${atab==='login'?'Login':'Create Account'}</button>
+      <div class="auth-status" id="as"></div>
+    </div></div></div>`;
+  const kd=e=>{if(e.key==='Enter')doAuth();};
+  document.getElementById('au').addEventListener('keydown',kd);
+  document.getElementById('ap').addEventListener('keydown',kd);
+  document.getElementById('ab').addEventListener('click',doAuth);
+  setTimeout(()=>document.getElementById('au').focus(),100);
+}
+window.setTab=t=>{atab=t;renderAuth();};
+
+async function doAuth(){
+  const u=document.getElementById('au').value.trim();
+  const p=document.getElementById('ap').value;
+  const st=document.getElementById('as');
+  if(!u||!p){setSt(st,'Username and password required',1);return;}
+  const users=getU();
+  if(atab==='reg'){
+    if(Object.values(users).find(x=>x.username.toLowerCase()===u.toLowerCase())){setSt(st,'Username taken',1);return;}
+    const id=uid();
+    const user={id,username:u,passwordHash:pw(p),friends:[],incomingRequests:[],outgoingRequests:[]};
+    users[id]=user;setU(users);setSt(st,'Account created!');
+    setTimeout(()=>login(user),500);
+  }else{
+    const user=Object.values(users).find(x=>x.username.toLowerCase()===u.toLowerCase());
+    if(!user||user.passwordHash!==pw(p)){setSt(st,'Invalid credentials',1);return;}
+    login(user);
+  }
+}
+function setSt(el,msg,err=0){el.textContent=msg;el.className='auth-status'+(err?' err':'');}
+
+async function login(user){
+  me={id:user.id,username:user.username};mview='list';
+  render();await initAll();setupBC();
+}
+
+// ─── APP ───
+function renderApp(){
+  const totalUnread=Object.values(ur).reduce((a,b)=>a+b,0);
+  const hasPeer=!!peer;
+
+  ROOT.innerHTML=`
+  <div class="app">
+    <div class="sidebar${mview==='list'?' show':''}" id="sb">${sidebarHTML()}</div>
+    <div class="main-area${mview==='chat'?' show':''}" id="ma">${mainHTML()}</div>
+  </div>
+  <div class="bottom-nav">
+    <button class="${mview==='list'?'active':''}" onclick="nav('list')">
+      <span class="ni">💬</span>Chats
+      ${totalUnread>0?`<span class="nb-badge">${totalUnread}</span>`:''}
+    </button>
+    <button class="${mview==='chat'&&hasPeer?'active':''}" onclick="nav('chat')" ${hasPeer?'':'disabled'}>
+      <span class="ni">${hasPeer?peer.username[0].toUpperCase():'🔒'}</span>${hasPeer?esc(peer.username):'Chat'}
+    </button>
+  </div>`;
+
+  document.getElementById('fr-in')?.addEventListener('keydown',e=>{if(e.key==='Enter')addFriend();});
+  if(peer&&mview==='chat'){scrollB();if(window.innerWidth>700)focusTA();}
+}
+
+function sidebarHTML(){
+  const users=getU();const myD=users[me.id];
+  let reqs='';
+  if(myD?.incomingRequests?.length){
+    const rows=myD.incomingRequests.map(rid=>{const r=users[rid];if(!r)return'';return`<div class="req-row"><span>${esc(r.username)}</span><button onclick="acceptR('${rid}')">Accept</button></div>`;}).join('');
+    reqs=`<div class="req-sec"><div class="req-title">Requests (${myD.incomingRequests.length})</div>${rows}</div>`;
+  }
+  let friends='<div class="empty-f">No friends yet.<br/>Add someone to start chatting! 👋</div>';
+  if(myD?.friends?.length){
+    friends=myD.friends.map(fid=>{
+      const f=users[fid];if(!f)return'';
+      const cid=[me.id,fid].sort().join('_');
+      const msgs=getM(cid);const last=msgs[msgs.length-1];
+      const u=ur[fid]||0;const active=peer&&peer.id===fid;
+      return`<div class="fi${active?' active':''}" onclick="openChat('${fid}','${esc(f.username).replace(/'/g,"\\'")}')">
+        <div class="f-av">${f.username[0].toUpperCase()}</div>
+        <div class="f-meta"><strong>${esc(f.username)}</strong><span>${last?'🔒 Encrypted message':'No messages yet'}</span></div>
+        <div class="f-right">${last?`<div>${fmt(last.ts)}</div>`:''}${u>0?`<div class="ubadge">${u}</div>`:''}</div>
+      </div>`;
+    }).join('');
+  }
+  return`
+  <div class="s-header">
+    <div class="u-info"><div class="u-av">${me.username[0].toUpperCase()}</div><div><div class="u-name">${esc(me.username)}</div><div class="u-sub">🔐 Secured</div></div></div>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+  <div class="add-row"><div class="rf"><input id="fr-in" type="text" placeholder="Add friend by username…"/><button onclick="addFriend()">Add</button></div></div>
+  ${reqs}
+  <div class="flist">
+    <input class="s-search" placeholder="Search friends…" oninput="filterF(this.value)"/>
+    <div id="flist-inner">${friends}</div>
+  </div>`;
+}
+
+function mainHTML(){
+  if(!peer)return`<div class="no-chat"><div class="ic">💬</div><p>Select a friend to start chatting</p></div>`;
+  const cid=[me.id,peer.id].sort().join('_');
+  const msgs=getM(cid);const ready=!!sk[peer.id];
+  return`<div class="chat-wrap">
+    <div class="chat-top">
+      <button class="back-btn" onclick="goBack()">‹</button>
+      <div class="f-av" style="width:38px;height:38px;border-radius:11px;flex-shrink:0">${peer.username[0].toUpperCase()}</div>
+      <div class="cp"><strong>${esc(peer.username)}</strong><span class="cp-enc ${ready?'ok':'wait'}">${ready?'🔐 End-to-end encrypted':'⏳ Establishing secure channel…'}</span></div>
+    </div>
+    <div class="msgs" id="msgs">
+      ${msgs.length?msgs.map(m=>{const s=m.from===me.id;return`<div class="bub ${s?'s':'r'}">${esc(m.text)}<span class="bt">${fmt(m.ts)}</span><span class="be">🔒 AES-256-GCM</span></div>`;}).join(''):'<div class="no-msgs">No messages yet. Say hello! 👋</div>'}
+    </div>
+    <div class="composer">
+      <textarea id="msg-in" rows="1" placeholder="${ready?'Write a message…':'Waiting for secure channel…'}" ${ready?'':'disabled'}></textarea>
+      <button class="send-btn" onclick="sendMsg()" ${ready?'':'disabled'}>➤</button>
+    </div>
+  </div>`;
+}
+
+// ─── NAV ───
+window.nav=v=>{if(v==='chat'&&!peer)return;mview=v;render();};
+window.goBack=()=>{mview='list';render();};
+window.openChat=async(fid,fname)=>{
+  peer={id:fid,username:fname};ur[fid]=0;mview='chat';render();
+  if(!kp[fid])await initWith(fid);else if(sk[fid])render();
+};
+
+// ─── FRIENDS ───
+window.addFriend=()=>{
+  const inp=document.getElementById('fr-in');if(!inp)return;
+  const t=inp.value.trim();if(!t)return;
+  const users=getU();const myD=users[me.id];
+  const target=Object.values(users).find(u=>u.username.toLowerCase()===t.toLowerCase());
+  if(!target){alert('User not found');return;}
+  if(target.id===me.id){alert('Cannot add yourself');return;}
+  if(myD.friends.includes(target.id)){alert('Already friends');return;}
+  if((target.incomingRequests||[]).includes(me.id)){alert('Request already sent');return;}
+  target.incomingRequests=target.incomingRequests||[];target.incomingRequests.push(me.id);
+  myD.outgoingRequests=myD.outgoingRequests||[];myD.outgoingRequests.push(target.id);
+  users[target.id]=target;users[me.id]=myD;setU(users);
+  inp.value='';
+  emit({type:'fr',to:target.id,from:{id:me.id,username:me.username}});
+  alert(`Friend request sent to ${target.username}!`);render();
+};
+window.acceptR=async fid=>{
+  const users=getU();const myD=users[me.id];const req=users[fid];if(!req)return;
+  myD.incomingRequests=(myD.incomingRequests||[]).filter(id=>id!==fid);
+  myD.friends=myD.friends||[];if(!myD.friends.includes(fid))myD.friends.push(fid);
+  req.friends=req.friends||[];if(!req.friends.includes(me.id))req.friends.push(me.id);
+  req.outgoingRequests=(req.outgoingRequests||[]).filter(id=>id!==me.id);
+  users[me.id]=myD;users[fid]=req;setU(users);
+  emit({type:'fa',to:fid,from:{id:me.id,username:me.username}});
+  render();await initWith(fid);
+};
+window.logout=()=>{me=null;peer=null;kp={};sk={};dhs={};ur={};pdh={};bc.onmessage=null;render();};
+window.filterF=q=>{document.querySelectorAll('.fi').forEach(el=>{el.style.display=el.textContent.toLowerCase().includes(q.toLowerCase())?'':'none';});};
+
+// ─── DH ───
+async function initAll(){const users=getU();const myD=users[me.id];if(!myD?.friends)return;for(const fid of myD.friends)await initWith(fid);}
+async function initWith(fid){
+  if(!kp[fid])kp[fid]=await genKP();
+  const myPub=await expPub(kp[fid].publicKey);
+  emit({type:'dh',to:fid,from:me.id,pub:myPub});dhs[fid]=true;
+  const stored=db.g('dhp_'+me.id+'_'+fid);
+  if(stored&&!sk[fid])await finDH(fid,stored);
+  if(pdh[fid]&&!sk[fid]){await finDH(fid,pdh[fid]);delete pdh[fid];}
+}
+async function finDH(fid,theirPub){
+  try{db.s('dhp_'+me.id+'_'+fid,theirPub);sk[fid]=await derKey(kp[fid].privateKey,await impPub(theirPub));if(peer&&peer.id===fid)render();}catch(e){console.warn(e);}
+}
+
+// ─── MESSAGING ───
+window.sendMsg=async()=>{
+  const ta=document.getElementById('msg-in');if(!ta||!peer)return;
+  const txt=ta.value.trim();if(!txt)return;
+  const key=sk[peer.id];if(!key)return;
+  const {iv,ct}=await enc(key,txt);
+  const cid=[me.id,peer.id].sort().join('_');
+  const msg={from:me.id,iv,ct,text:txt,ts:Date.now()};
+  const msgs=getM(cid);msgs.push(msg);setM(cid,msgs);
+  ta.value='';ta.style.height='';
+  emit({type:'msg',to:peer.id,from:me.id,cid,iv,ct,ts:msg.ts});
+  render();scrollB();
+};
+
+// textarea auto-resize + enter to send
+document.addEventListener('input',e=>{if(e.target.id==='msg-in'){e.target.style.height='';e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';}});
+document.addEventListener('keydown',e=>{if(e.target.id==='msg-in'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();}});
+
+// ─── BROADCAST ───
+function setupBC(){
+  bc.onmessage=async e=>{
+    const d=e.data;if(!d||!me||d.to!==me.id)return;
+    if(d.type==='fr'||d.type==='fa'){if(d.type==='fa')await initWith(d.from.id);render();}
+    if(d.type==='dh'){
+      if(!kp[d.from]){pdh[d.from]=d.pub;await initWith(d.from);}
+      else await finDH(d.from,d.pub);
+      if(!dhs[d.from]&&kp[d.from]){emit({type:'dh',to:d.from,from:me.id,pub:await expPub(kp[d.from].publicKey)});dhs[d.from]=true;}
+    }
+    if(d.type==='msg'){
+      const key=sk[d.from];let text='(encrypted)';
+      if(key){try{text=await dec(key,d.iv,d.ct);}catch{}}
+      const msgs=getM(d.cid);msgs.push({from:d.from,iv:d.iv,ct:d.ct,text,ts:d.ts});setM(d.cid,msgs);
+      if(!peer||peer.id!==d.from)ur[d.from]=(ur[d.from]||0)+1;
+      render();if(peer&&peer.id===d.from)scrollB();
+    }
+  };
+}
+
+// ─── UTILS ───
+function scrollB(){setTimeout(()=>{const m=document.getElementById('msgs');if(m)m.scrollTop=m.scrollHeight;},50);}
+function focusTA(){setTimeout(()=>{const t=document.getElementById('msg-in');if(t)t.focus();},100);}
+function fmt(ts){return new Date(ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+render();
+</script>
+</body>
+</html>
